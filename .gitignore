@@ -1,0 +1,8 @@
+node_modules/
+.astro/
+.netlify/
+playground/dist/
+desktop/ui/
+desktop/release/
+.env*
+*.log

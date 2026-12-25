@@ -1,0 +1,56 @@
+---
+import '@fontsource-variable/manrope';
+import '@fontsource-variable/outfit';
+
+interface Props {
+    lang: string;
+    title: string;
+}
+
+const { lang, title } = Astro.props;
+---
+
+<!doctype html>
+<html lang={lang}>
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="color-scheme" content="light dark" />
+        <title>{title}</title>
+        <link rel="icon" href="data:," />
+    </head>
+    <body>
+        <main>
+            <slot />
+        </main>
+    </body>
+</html>
+
+<style is:global>
+    :root {
+        color-scheme: light dark;
+        scrollbar-color: light-dark(oklch(60% 0.03 250), oklch(57% 0.045 255)) transparent;
+    }
+
+    :root[data-theme='light'] {
+        color-scheme: light;
+    }
+
+    :root[data-theme='dark'] {
+        color-scheme: dark;
+    }
+
+    body {
+        --sp-display: 'Outfit Variable', sans-serif;
+
+        margin: 0;
+        font-family: 'Manrope Variable', sans-serif;
+        background: light-dark(oklch(95% 0.012 250), oklch(15% 0.028 255));
+    }
+
+    main {
+        max-width: 72rem;
+        margin: 0 auto;
+        padding: clamp(0.75rem, 2vw, 1.25rem);
+    }
+</style>

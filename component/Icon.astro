@@ -1,0 +1,19 @@
+---
+import * as icons from '@lucide/astro';
+
+interface Props {
+    name: string;
+    size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+    class?: string;
+}
+
+const { name, size = 'md', class: className } = Astro.props;
+const pixels = { xs: 12, sm: 16, md: 20, lg: 24, xl: 32 }[size];
+const key = name
+    .split('-')
+    .map(part => part.charAt(0).toUpperCase() + part.slice(1))
+    .join('');
+const Component = (icons as Record<string, any>)[key];
+---
+
+{Component && <Component width={pixels} height={pixels} class={className} aria-hidden="true" />}

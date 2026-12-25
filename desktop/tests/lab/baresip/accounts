@@ -1,0 +1,1 @@
+"Ana Prueba" <sip:200@lab.test;transport=udp>;auth_pass=secret;answermode=auto;outbound="sip:127.0.0.1:5080;transport=udp";regint=120;audio_codecs=pcma,pcmu

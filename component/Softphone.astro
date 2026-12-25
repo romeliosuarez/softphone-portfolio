@@ -1,0 +1,292 @@
+---
+import Icon from './Icon.astro';
+import './softphone.css';
+
+interface Props {
+    strings: Record<string, any>;
+    lang: string;
+    /** Dónde se descarga la app de escritorio. Sin ella no sale el enlace. */
+    downloadUrl?: string;
+    /** Servidores STUN/TURN para las llamadas por WSS. */
+    iceServers?: { urls: string | string[]; username?: string; credential?: string }[];
+    class?: string;
+}
+
+const { strings: s, lang, downloadUrl, iceServers = [{ urls: 'stun:stun.cloudflare.com:3478' }], class: className } = Astro.props;
+
+const keys = [
+    ['1', ''],
+    ['2', 'ABC'],
+    ['3', 'DEF'],
+    ['4', 'GHI'],
+    ['5', 'JKL'],
+    ['6', 'MNO'],
+    ['7', 'PQRS'],
+    ['8', 'TUV'],
+    ['9', 'WXYZ'],
+    ['*', ''],
+    ['0', '+'],
+    ['#', ''],
+];
+const tabs = [
+    ['calls', 'history'],
+    ['contacts', 'contact-round'],
+    ['account', 'settings-2'],
+    ['logs', 'activity'],
+];
+const facts = ['codec', 'protocol', 'local', 'remote', 'rate', 'jitter', 'lost', 'roundTrip'];
+const filters = ['all', 'sip', 'event', 'errors'];
+const plain = { autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false' };
+const a = s.account;
+---
+
+<div
+    class:list={['sp', className]}
+    data-softphone
+    data-line="offline"
+    data-call="none"
+    data-strings={JSON.stringify(s)}
+    data-ice-servers={JSON.stringify(iceServers)}
+    lang={lang}
+>
+    <noscript><p class="sp-noscript">{s.noScript}</p></noscript>
+    <p class="sp-hidden" id="sp-announce" role="status"></p>
+    <audio id="sp-audio" autoplay></audio>
+
+    <div class="sp-layout">
+    <section class="sp-phone" aria-labelledby="sp-phone-title">
+        <h2 class="sp-hidden" id="sp-phone-title">{s.phone.title}</h2>
+
+        <div class="sp-status">
+            <span class="sp-dot"></span>
+            <span id="sp-line">{s.phone.line.offline}</span>
+            <span class="sp-status-account" id="sp-status-account"></span>
+        </div>
+
+        <div class="sp-screen">
+            <p class="sp-call-state" id="sp-call-state"></p>
+            <p class="sp-who" id="sp-who">{s.phone.idle.offline}</p>
+            <p class="sp-detail" id="sp-detail">{s.phone.idleDetail}</p>
+            <canvas class="sp-trace" id="sp-trace" aria-hidden="true"></canvas>
+            <p class="sp-legend" id="sp-legend" hidden>
+                <span class="sp-legend-theirs">{s.phone.legend.theirs}</span>
+                <span class="sp-legend-mine">{s.phone.legend.mine}</span>
+            </p>
+        </div>
+
+        <form class="sp-dial" id="sp-dial">
+            <label class="sp-hidden" for="sp-number">{s.phone.number}</label>
+            <input id="sp-number" name="number" type="text" inputmode="tel" autocomplete="off" enterkeyhint="go" placeholder={s.phone.numberHint} {...plain} />
+            <button class="sp-erase" id="sp-erase" type="button" aria-label={s.phone.erase} hidden><Icon name="delete" /></button>
+        </form>
+
+        <div class="sp-keypad" role="group" aria-label={s.phone.keypad}>
+            {
+                keys.map(([key, letters]) => (
+                    <button type="button" data-key={key} aria-label={key}>
+                        <span>{key}</span>
+                        <small>{letters}</small>
+                    </button>
+                ))
+            }
+        </div>
+
+        <div class="sp-actions" id="sp-actions-idle">
+            <button class="sp-round sp-go" type="submit" form="sp-dial" id="sp-dial-button"><Icon name="phone" size="lg" /><span>{s.phone.call}</span></button>
+        </div>
+        <div class="sp-actions" id="sp-actions-ringing" hidden>
+            <button class="sp-round sp-stop" type="button" id="sp-decline"><Icon name="phone-off" size="lg" /><span>{s.phone.decline}</span></button>
+            <button class="sp-round sp-go" type="button" id="sp-answer"><Icon name="phone" size="lg" /><span>{s.phone.answer}</span></button>
+        </div>
+        <div class="sp-actions" id="sp-actions-call" hidden>
+            <button class="sp-round sp-tool" type="button" id="sp-mute" aria-pressed="false"><Icon name="mic-off" /><span>{s.phone.mute}</span></button>
+            <button class="sp-round sp-stop" type="button" id="sp-hang-up"><Icon name="phone-off" size="lg" /><span>{s.phone.hangUp}</span></button>
+            <button class="sp-round sp-tool" type="button" id="sp-hold" aria-pressed="false"><Icon name="pause" /><span>{s.phone.hold}</span></button>
+        </div>
+    </section>
+
+    <div class="sp-desk">
+        <div class="sp-tabs" role="tablist" aria-label={s.tabs.label}>
+            {
+                tabs.map(([name, icon]) => (
+                    <button type="button" role="tab" id={`sp-tab-${name}`} aria-controls={`sp-panel-${name}`} aria-selected={name === 'account' ? 'true' : 'false'} tabindex={name === 'account' ? 0 : -1}>
+                        <Icon name={icon} size="sm" />
+                        <span>{s.tabs[name]}</span>
+                    </button>
+                ))
+            }
+        </div>
+
+        <section class="sp-panel" id="sp-panel-account" role="tabpanel" aria-labelledby="sp-tab-account">
+            <h2>{a.title}</h2>
+            <p class="sp-muted">{a.intro}</p>
+            <p class="sp-notice" id="sp-account-notice" role="alert" hidden></p>
+
+            <form class="sp-form" id="sp-account" method="post" novalidate>
+                <fieldset class="sp-transports" id="sp-transports">
+                    <legend>{a.transport}</legend>
+                    <div class="sp-segments">
+                        {
+                            ['udp', 'tcp', 'wss'].map(name => (
+                                <label data-transport={name}>
+                                    <input class="sp-hidden" type="radio" name="transport" value={name} checked={name === 'wss'} />
+                                    <strong>{a.transports[name].name}</strong>
+                                    <span>{a.transports[name].text}</span>
+                                </label>
+                            ))
+                        }
+                    </div>
+                </fieldset>
+                <p class="sp-web-only" id="sp-web-only">
+                    {a.webOnly}
+                    {downloadUrl && <a href={downloadUrl}>{a.download}</a>}
+                </p>
+
+                <div class="sp-row">
+                    <div class="sp-field sp-grow">
+                        <label for="sp-server">{a.server}</label>
+                        <input id="sp-server" name="server" type="text" inputmode="url" autocomplete="off" required placeholder={a.serverHint} aria-describedby="sp-server-error" {...plain} />
+                        <p class="sp-error" id="sp-server-error"></p>
+                    </div>
+                    <div class="sp-field sp-short">
+                        <label for="sp-port">{a.port}</label>
+                        <input id="sp-port" name="port" type="text" inputmode="numeric" autocomplete="off" placeholder={a.portHintWss} aria-describedby="sp-port-error" />
+                        <p class="sp-error" id="sp-port-error"></p>
+                    </div>
+                    <div class="sp-field sp-short" id="sp-path-field">
+                        <label for="sp-path">{a.path}</label>
+                        <input id="sp-path" name="path" type="text" value="/ws" autocomplete="off" {...plain} />
+                    </div>
+                </div>
+
+                <div class="sp-row">
+                    <div class="sp-field sp-grow">
+                        <label for="sp-username">{a.username}</label>
+                        <input id="sp-username" name="username" type="text" autocomplete="off" required aria-describedby="sp-username-error" {...plain} />
+                        <p class="sp-error" id="sp-username-error"></p>
+                    </div>
+                    <div class="sp-field sp-grow">
+                        <label for="sp-password">{a.password}</label>
+                        <div class="sp-secret">
+                            <input id="sp-password" name="password" type="password" autocomplete="off" required aria-describedby="sp-password-error" />
+                            <button type="button" id="sp-show-password" aria-pressed="false" aria-label={a.showPassword}><Icon name="eye" /></button>
+                        </div>
+                        <p class="sp-error" id="sp-password-error"></p>
+                    </div>
+                </div>
+
+                <details class="sp-more" id="sp-more">
+                    <summary><Icon name="chevron-right" size="sm" />{a.more}</summary>
+                    <div class="sp-field">
+                        <label for="sp-display-name">{a.displayName}</label>
+                        <input id="sp-display-name" name="displayName" type="text" autocomplete="off" />
+                    </div>
+                    <div class="sp-row">
+                        <div class="sp-field sp-grow">
+                            <label for="sp-auth-user">{a.authUser}</label>
+                            <input id="sp-auth-user" name="authUser" type="text" autocomplete="off" {...plain} />
+                        </div>
+                        <div class="sp-field sp-grow">
+                            <label for="sp-domain">{a.domain}</label>
+                            <input id="sp-domain" name="domain" type="text" autocomplete="off" aria-describedby="sp-domain-error" {...plain} />
+                            <p class="sp-error" id="sp-domain-error"></p>
+                        </div>
+                    </div>
+                </details>
+
+                <div class="sp-buttons">
+                    <button class="sp-btn sp-btn-primary" type="submit" id="sp-connect">{a.connect}</button>
+                    <button class="sp-btn" type="button" id="sp-disconnect" hidden>{a.disconnect}</button>
+                    <button class="sp-btn sp-btn-quiet" type="button" id="sp-forget" hidden>{a.forget}</button>
+                </div>
+                <p class="sp-expiry"><Icon name="moon" size="sm" /><span><span id="sp-expiry">{a.expiry}</span> {a.plain}</span></p>
+            </form>
+        </section>
+
+        <section class="sp-panel" id="sp-panel-calls" role="tabpanel" aria-labelledby="sp-tab-calls" hidden>
+            <div class="sp-head"><h2>{s.calls.title}</h2><button class="sp-btn sp-btn-quiet" type="button" id="sp-clear-calls">{s.calls.clear}</button></div>
+            <div class="sp-empty" id="sp-calls-empty"><strong>{s.calls.empty}</strong><p>{s.calls.emptyDetail}</p></div>
+            <ul class="sp-list" id="sp-calls"></ul>
+        </section>
+
+        <section class="sp-panel" id="sp-panel-contacts" role="tabpanel" aria-labelledby="sp-tab-contacts" hidden>
+            <div class="sp-head"><h2>{s.contacts.title}</h2><button class="sp-btn" type="button" id="sp-add-contact"><Icon name="plus" size="sm" />{s.contacts.add}</button></div>
+            <form class="sp-form sp-contact-form" id="sp-contact-form" aria-label={s.contacts.add} novalidate hidden>
+                <div class="sp-row">
+                    <div class="sp-field sp-grow">
+                        <label for="sp-contact-name">{s.contacts.name}</label>
+                        <input id="sp-contact-name" name="name" type="text" autocomplete="off" maxlength="80" required aria-describedby="sp-contact-name-error" />
+                        <p class="sp-error" id="sp-contact-name-error"></p>
+                    </div>
+                    <div class="sp-field sp-grow">
+                        <label for="sp-contact-number">{s.contacts.number}</label>
+                        <input id="sp-contact-number" name="number" type="text" inputmode="tel" autocomplete="off" maxlength="120" required aria-describedby="sp-contact-number-error" {...plain} />
+                        <p class="sp-error" id="sp-contact-number-error"></p>
+                    </div>
+                </div>
+                <div class="sp-field">
+                    <label for="sp-contact-note">{s.contacts.note}</label>
+                    <input id="sp-contact-note" name="note" type="text" autocomplete="off" maxlength="200" placeholder={s.contacts.noteHint} />
+                </div>
+                <div class="sp-buttons">
+                    <button class="sp-btn sp-btn-primary" type="submit">{s.contacts.save}</button>
+                    <button class="sp-btn sp-btn-quiet" type="button" id="sp-cancel-contact">{s.contacts.cancel}</button>
+                </div>
+            </form>
+            <div class="sp-empty" id="sp-contacts-empty"><strong>{s.contacts.empty}</strong><p>{s.contacts.emptyDetail}</p></div>
+            <ul class="sp-list" id="sp-contacts"></ul>
+        </section>
+
+        <section class="sp-panel" id="sp-panel-logs" role="tabpanel" aria-labelledby="sp-tab-logs" hidden>
+            <h2>{s.logs.title}</h2>
+            <p class="sp-muted">{s.logs.intro}</p>
+            <div class="sp-audio-facts" id="sp-audio-facts" hidden>
+                <h3>{s.logs.audio}</h3>
+                <dl class="sp-facts">
+                    {
+                        facts.map(name => (
+                            <div data-fact={name}>
+                                <dt>{s.logs.facts[name]}</dt>
+                                <dd>–</dd>
+                            </div>
+                        ))
+                    }
+                </dl>
+            </div>
+            <div class="sp-log-bar">
+                <fieldset class="sp-filter" id="sp-log-filter">
+                    <legend class="sp-hidden">{s.logs.filter}</legend>
+                    {
+                        filters.map(name => (
+                            <label>
+                                <input class="sp-hidden" type="radio" name="log-filter" value={name} checked={name === 'all'} autocomplete="off" />
+                                {s.logs.filters[name]}
+                            </label>
+                        ))
+                    }
+                </fieldset>
+                <div class="sp-log-tools">
+                    <span class="sp-copy">
+                        <button class="sp-btn sp-btn-quiet" type="button" id="sp-copy-log"><Icon name="copy" size="sm" />{s.logs.copy}</button>
+                        <span class="sp-copy-status" id="sp-copy-status" role="status"></span>
+                    </span>
+                    <button class="sp-btn sp-btn-quiet" type="button" id="sp-save-log"><Icon name="download" size="sm" />{s.logs.save}</button>
+                    <button class="sp-btn sp-btn-quiet" type="button" id="sp-clear-log"><Icon name="trash-2" size="sm" />{s.logs.clear}</button>
+                </div>
+            </div>
+            <p class="sp-muted" id="sp-log-empty">{s.logs.empty}</p>
+            <ol class="sp-log" id="sp-log"></ol>
+            <p class="sp-muted sp-log-note">{s.logs.note}</p>
+        </section>
+    </div>
+
+    </div>
+
+    <div hidden>
+        {['phone', 'phone-incoming', 'phone-outgoing', 'phone-missed', 'user-plus', 'pencil', 'trash-2', 'arrow-up-right', 'arrow-down-left'].map(name => <span data-icon-source={name}><Icon name={name} size="sm" /></span>)}
+    </div>
+</div>
+
+<script>
+    import './client/main.js';
+</script>

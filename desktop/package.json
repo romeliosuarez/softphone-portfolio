@@ -1,0 +1,68 @@
+{
+  "name": "softphone-desktop",
+  "productName": "Softphone",
+  "version": "0.1.0",
+  "description": "Softphone SIP de escritorio con motor en Express: UDP o TCP y audio RTP.",
+  "author": "Romelio E. Suarez Espinosa",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "main": "main.js",
+  "dependencies": {
+    "express": "^5.3.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "vitest": "^5.1.2"
+  },
+  "scripts": {
+    "start": "npm run ui && electron .",
+    "ui": "npm --prefix ../playground run build:desktop",
+    "test": "vitest run",
+    "test:calls": "node tests/calls.mjs",
+    "package": "npm run ui && electron-builder"
+  },
+  "build": {
+    "appId": "com.romeliosuarez.softphone",
+    "copyright": "Copyright © 2026 Romelio E. Suarez Espinosa",
+    "files": [
+      "main.js",
+      "preload.cjs",
+      "engine/**",
+      "ui/**"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Network"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "El micrófono se usa para hablar en las llamadas."
+      }
+    }
+  },
+  "overrides": {
+    "tar@7": "^8.0.2",
+    "minimatch@9": "^11.0.10",
+    "minimatch@10": "^11.0.10",
+    "semver@~7.7.3": "~7.8.6"
+  }
+}
